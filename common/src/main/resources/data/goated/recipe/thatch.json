@@ -5,9 +5,7 @@
     "00"
   ],
   "key": {
-    "0": {
-      "item": "minecraft:short_grass"
-    }
+    "0": "minecraft:short_grass"
   },
   "result": {
     "id": "goated:thatch",

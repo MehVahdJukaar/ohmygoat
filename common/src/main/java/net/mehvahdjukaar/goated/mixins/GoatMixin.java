@@ -1,35 +1,36 @@
 package net.mehvahdjukaar.goated.mixins;
 
 import com.google.common.collect.ImmutableList;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.datafixers.util.Pair;
 import net.mehvahdjukaar.goated.common.MakeLoveWithSheepBehavior;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.behavior.Behavior;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.MemoryStatus;
-import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.ai.ActivityData;
+import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.goat.GoatAi;
 import net.minecraft.world.entity.schedule.Activity;
-import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 import java.util.ArrayList;
-import java.util.Set;
+import java.util.List;
 
 @Mixin(GoatAi.class)
 public abstract class GoatMixin {
 
-
-    @ModifyArg(method = "initIdleActivity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ai/Brain;addActivityWithConditions(Lnet/minecraft/world/entity/schedule/Activity;Lcom/google/common/collect/ImmutableList;Ljava/util/Set;)V"))
-    private static <E extends LivingEntity> ImmutableList<Pair<Integer, ? extends Behavior<? super E>>>
-    registerGeepGoal(Activity activity, ImmutableList<? extends Pair<Integer, ? extends Behavior<? super E>>> tasks,
-                     Set<Pair<MemoryModuleType<?>, MemoryStatus>> memoryStatuses) {
-        ImmutableList.Builder<Pair<Integer, ? extends Behavior<? super E>>> b = ImmutableList.builder();
-        b.addAll(tasks);
-        b.add(Pair.of(3,(Behavior<? super E>)  new MakeLoveWithSheepBehavior(1)));
-        return b.build();
+    @ModifyReturnValue(method = "getActivities", at = @At("RETURN"))
+    private static List<ActivityData<Goat>> goated$addSheepBreeding(List<ActivityData<Goat>> activities) {
+        List<ActivityData<Goat>> withGeeps = new ArrayList<>(activities.size());
+        for (ActivityData<Goat> data : activities) {
+            if (data.activityType() == Activity.IDLE) {
+                ImmutableList.Builder<Pair<Integer, ? extends BehaviorControl<? super Goat>>> behaviors = ImmutableList.builder();
+                behaviors.addAll(data.behaviorPriorityPairs());
+                behaviors.add(Pair.of(0, new MakeLoveWithSheepBehavior(1)));
+                data = new ActivityData<>(data.activityType(), behaviors.build(),
+                        data.conditions(), data.memoriesToEraseWhenStopped());
+            }
+            withGeeps.add(data);
+        }
+        return withGeeps;
     }
 }

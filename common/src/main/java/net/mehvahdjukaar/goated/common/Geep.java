@@ -1,22 +1,17 @@
 package net.mehvahdjukaar.goated.common;
 
-import com.mojang.serialization.Dynamic;
 import net.mehvahdjukaar.goated.Goated;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.DebugPackets;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
@@ -31,7 +26,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.Sensor;
 import net.minecraft.world.entity.ai.sensing.SensorType;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -44,6 +38,8 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,59 +56,41 @@ public class Geep extends Animal implements Shearable {
             SensorType.NEAREST_ITEMS,
             Goated.GEEP_ADULT_SENSOR.get(),
             SensorType.HURT_BY,
-            SensorType.GOAT_TEMPTATIONS
+            SensorType.FOOD_TEMPTATIONS
     );
-    protected static final List<MemoryModuleType<?>> MEMORY_TYPES = List.of(
-            MemoryModuleType.LOOK_TARGET,
-            MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES,
-            MemoryModuleType.WALK_TARGET,
-            MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE,
-            MemoryModuleType.PATH,
-            MemoryModuleType.ATE_RECENTLY,
-            MemoryModuleType.LONG_JUMP_COOLDOWN_TICKS,
-            MemoryModuleType.LONG_JUMP_MID_JUMP,
-            MemoryModuleType.TEMPTING_PLAYER,
-            MemoryModuleType.NEAREST_VISIBLE_ADULT,
-            MemoryModuleType.TEMPTATION_COOLDOWN_TICKS,
-            MemoryModuleType.IS_TEMPTED,
-            MemoryModuleType.IS_PANICKING
-    );
+    private static final Brain.Provider<Geep> BRAIN_PROVIDER = Brain.provider(SENSOR_TYPES,
+            geep -> GeepAI.getActivities());
+
     private static final ResourceKey<LootTable> WOOL_LOOT_TABLE = ResourceKey.create(Registries.LOOT_TABLE,
             Goated.res("entities/geep_wool"));
     public static final int GOAT_FALL_DAMAGE_REDUCTION = 10;
     public static final EntityDataAccessor<Boolean> IS_SHEARED = SynchedEntityData.defineId(Geep.class, EntityDataSerializers.BOOLEAN);
 
-    private int lowerHeadTick;
     private int eatAnimationTick;
 
     public Geep(EntityType<? extends Geep> entityType, Level level) {
         super(entityType, level);
         this.getNavigation().setCanFloat(true);
         this.setPathfindingMalus(PathType.POWDER_SNOW, -1.0F);
-        this.setPathfindingMalus(PathType.DANGER_POWDER_SNOW, -1.0F);
+        this.setPathfindingMalus(PathType.ON_TOP_OF_POWDER_SNOW, -1.0F);
     }
 
     @Override
-    protected ResourceKey<LootTable> getDefaultLootTable() {
-        var r = super.getDefaultLootTable();
-        if (!this.isSheared()){
-           return WOOL_LOOT_TABLE;
+    protected void dropFromLootTable(ServerLevel level, DamageSource source, boolean playerKilled) {
+        if (!this.isSheared()) {
+            this.dropFromLootTable(level, source, playerKilled, WOOL_LOOT_TABLE);
+            return;
         }
-        return r;
+        super.dropFromLootTable(level, source, playerKilled);
     }
 
     @Override
-    protected Brain.Provider<Geep> brainProvider() {
-        return Brain.provider(MEMORY_TYPES, SENSOR_TYPES);
+    protected Brain<Geep> makeBrain(Brain.Packed packedBrain) {
+        return BRAIN_PROVIDER.makeBrain(this, packedBrain);
     }
 
     @Override
-    protected Brain<Geep> makeBrain(Dynamic<?> dynamic) {
-        return GeepAI.makeBrain(this.brainProvider().makeBrain(dynamic));
-    }
-
-    @Override
-    protected int calculateFallDamage(float fallDistance, float damageMultiplier) {
+    protected int calculateFallDamage(double fallDistance, float damageMultiplier) {
         return super.calculateFallDamage(fallDistance, damageMultiplier) - GOAT_FALL_DAMAGE_REDUCTION;
     }
 
@@ -143,57 +121,54 @@ public class Geep extends Animal implements Shearable {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob otherParent) {
-        return (AgeableMob) this.getType().create(level);
+        return Goated.GEEP.get().create(level, EntitySpawnReason.BREEDING);
     }
 
-    //client side
     private int infestationCounter = 0;
 
     @Override
-    protected void customServerAiStep() {
-        Level level = this.level();
-        this.getBrain().tick((ServerLevel) level, this);
+    protected void customServerAiStep(ServerLevel level) {
+        this.getBrain().tick(level, this);
 
         GeepAI.updateActivity(this);
-        //on server??
-        //  this.eatAnimationTick = this.eatBlockGoal.getEatAnimationTick();
 
-            if (infestationCounter > 0) this.infestationCounter--;
-            else if (level.getGameTime() % (20 * 10) == 0 && level.random.nextInt(20) == 0) {
-                Optional<List<LivingEntity>> memory = this.brain.getMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES);
-                if (memory.isPresent()) {
-                    var l = memory.get();
-                    List<Geep> geeps = new ArrayList<>();
-                    int count = 0;
-                    for (var e : l) {
-                        if (e instanceof Geep g) {
-                            geeps.add(g);
-                            if (e.distanceToSqr(this) < 8 * 8) {
-                                count++;
-                            }
-                            if (count >= 5) {
-                                this.playSound(Goated.INFESTATION_SOUND.get());
-                                geeps.forEach(gg -> gg.infestationCounter = 20 * 30);
-                                this.infestationCounter = 20*60;
-                                break;
-                            }
+        if (infestationCounter > 0) this.infestationCounter--;
+        else if (level.getGameTime() % (20 * 10) == 0 && level.getRandom().nextInt(20) == 0) {
+            Optional<List<LivingEntity>> memory = this.brain.getMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES);
+            if (memory.isPresent()) {
+                var l = memory.get();
+                List<Geep> geeps = new ArrayList<>();
+                int count = 0;
+                for (var e : l) {
+                    if (e instanceof Geep g) {
+                        geeps.add(g);
+                        if (e.distanceToSqr(this) < 8 * 8) {
+                            count++;
+                        }
+                        if (count >= 5) {
+                            this.playSound(Goated.INFESTATION_SOUND.get());
+                            geeps.forEach(gg -> gg.infestationCounter = 20 * 30);
+                            this.infestationCounter = 20 * 60;
+                            break;
                         }
                     }
                 }
+            }
         }
 
-        super.customServerAiStep();
+        super.customServerAiStep(level);
     }
 
     @Override
     public void aiStep() {
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             this.eatAnimationTick = Math.max(0, this.eatAnimationTick - 1);
         }
 
         super.aiStep();
     }
 
+    @Override
     public void handleEntityEvent(byte id) {
         if (id == 10) {
             this.eatAnimationTick = 40;
@@ -206,7 +181,7 @@ public class Geep extends Animal implements Shearable {
     public void ate() {
         super.ate();
         this.setSheared(false);
-        if (this.isBaby()) {
+        if (this.canAgeUp()) {
             this.ageUp(60);
         }
     }
@@ -230,8 +205,8 @@ public class Geep extends Animal implements Shearable {
     }
 
     @Override
-    public SoundEvent getEatingSound(ItemStack stack) {
-        return Goated.EAT_SOUND.get();
+    protected void playEatingSound() {
+        this.playSound(Goated.EAT_SOUND.get(), 1.0F, Mth.randomBetween(this.random, 0.8F, 1.2F));
     }
 
     @Override
@@ -240,25 +215,20 @@ public class Geep extends Animal implements Shearable {
         Level level = this.level();
         if (itemStack.is(Items.BUCKET) && !this.isBaby()) {
             player.playSound(this.getMilkingSound(), 1.0F, 1.0F);
-            ItemStack itemStack2 = ItemUtils.createFilledResult(itemStack, player, Items.MILK_BUCKET.getDefaultInstance());
-            player.setItemInHand(hand, itemStack2);
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            ItemStack filled = ItemUtils.createFilledResult(itemStack, player, Items.MILK_BUCKET.getDefaultInstance());
+            player.setItemInHand(hand, filled);
+            return InteractionResult.SUCCESS;
         } else if (itemStack.is(Items.SHEARS)) {
-            if (!level.isClientSide && this.readyForShearing()) {
-                this.shear(SoundSource.PLAYERS);
+            if (level instanceof ServerLevel serverLevel && this.readyForShearing()) {
+                this.shear(serverLevel, SoundSource.PLAYERS, itemStack);
                 this.gameEvent(GameEvent.SHEAR, player);
-                itemStack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
-                return InteractionResult.SUCCESS;
+                itemStack.hurtAndBreak(1, player, hand.asEquipmentSlot());
+                return InteractionResult.SUCCESS_SERVER;
             } else {
                 return InteractionResult.CONSUME;
             }
         } else {
-            InteractionResult interactionResult = super.mobInteract(player, hand);
-            if (interactionResult.consumesAction() && this.isFood(itemStack)) {
-                level.playSound(null, this, this.getEatingSound(itemStack), SoundSource.NEUTRAL, 1.0F, Mth.randomBetween(level.random, 0.8F, 1.2F));
-            }
-
-            return interactionResult;
+            return super.mobInteract(player, hand);
         }
     }
 
@@ -267,33 +237,27 @@ public class Geep extends Animal implements Shearable {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason spawnReason, @Nullable SpawnGroupData spawnGroupData) {
         RandomSource randomSource = level.getRandom();
         GeepAI.initMemories(this, randomSource);
-        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
-    }
-
-    @Override
-    protected void sendDebugPackets() {
-        super.sendDebugPackets();
-        DebugPackets.sendEntityBrain(this);
+        return super.finalizeSpawn(level, difficulty, spawnReason, spawnGroupData);
     }
 
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        return pose == Pose.LONG_JUMPING ? LONG_JUMPING_DIMENSIONS.scale(this.getScale()) : super.getDefaultDimensions(pose);
+        return pose == Pose.LONG_JUMPING ? LONG_JUMPING_DIMENSIONS.scale(this.getAgeScale()) : super.getDefaultDimensions(pose);
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        compound.putBoolean("Sheared", this.isSheared());
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("Sheared", this.isSheared());
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.setSheared(compound.getBoolean("Sheared"));
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.setSheared(input.getBooleanOr("Sheared", false));
     }
 
     @Override
@@ -315,10 +279,6 @@ public class Geep extends Animal implements Shearable {
         builder.define(IS_SHEARED, false);
     }
 
-    public float getRammingXHeadRot() {
-        return this.lowerHeadTick / 20.0F * 30.0F * (float) (Math.PI / 180.0);
-    }
-
     public float getHeadEatPositionScale(float partialTick) {
         if (this.eatAnimationTick <= 0) {
             return 0.0F;
@@ -338,7 +298,7 @@ public class Geep extends Animal implements Shearable {
         } else {
             if (this.eatAnimationTick > 0) {
                 return (float) (Math.PI / 5);
-            } else return this.getViewXRot(partialTick) * (float) (Math.PI / 180.0);
+            } else return this.getXRot(partialTick) * (float) (Math.PI / 180.0);
         }
     }
 
@@ -349,12 +309,12 @@ public class Geep extends Animal implements Shearable {
     }
 
     @Override
-    public void shear(SoundSource source) {
-        this.level().playSound(null, this, SoundEvents.SHEEP_SHEAR, source, 1.0F, 1.0F);
+    public void shear(ServerLevel level, SoundSource source, ItemStack tool) {
+        level.playSound(null, this, SoundEvents.SHEEP_SHEAR, source, 1.0F, 1.0F);
         this.setSheared(true);
         int i = 1 + this.random.nextInt(3);
         for (int j = 0; j < i; ++j) {
-            ItemEntity itementity = this.spawnAtLocation(Items.WHITE_WOOL, 1);
+            ItemEntity itementity = this.spawnAtLocation(level, new ItemStack(Items.WHITE_WOOL), 1.0F);
             if (itementity != null) {
                 itementity.setDeltaMovement(
                         itementity.getDeltaMovement()
@@ -369,12 +329,12 @@ public class Geep extends Animal implements Shearable {
     }
 
 
-    public static boolean checkGoatSpawnRules(EntityType<? extends Animal> goat, LevelAccessor level, MobSpawnType spawnType, BlockPos pos, RandomSource random) {
+    public static boolean checkGeepSpawnRules(EntityType<? extends Animal> geep, LevelAccessor level, EntitySpawnReason spawnReason, BlockPos pos, RandomSource random) {
         return level.getBlockState(pos.below()).is(BlockTags.GOATS_SPAWNABLE_ON) && isBrightEnoughToSpawn(level, pos);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 9.0)
+        return Animal.createAnimalAttributes().add(Attributes.MAX_HEALTH, 9.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.215F);
     }
 }

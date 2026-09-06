@@ -3,10 +3,9 @@ package net.mehvahdjukaar.goated.common;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Objects;
@@ -14,6 +13,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class BreakMemory {
+
+    public static final Codec<BreakMemory> CODEC = RecordCodecBuilder.create(i -> i.group(
+            BlockState.CODEC.fieldOf("state").forGetter(BreakMemory::getState),
+            BlockPos.CODEC.fieldOf("pos").forGetter(BreakMemory::getPos),
+            Codec.INT.fieldOf("progress").forGetter(BreakMemory::getBreakProgress)
+    ).apply(i, BreakMemory::new));
 
     public static final AtomicInteger NEXT_BREAKER_ID = new AtomicInteger();
 
@@ -90,20 +95,5 @@ public class BreakMemory {
     @Override
     public int hashCode() {
         return Objects.hash(state, breakerId, breakProgress);
-    }
-
-    public CompoundTag save() {
-        var c = new CompoundTag();
-        c.putShort("progress", (short) this.breakProgress);
-        c.put("pos", NbtUtils.writeBlockPos(pos));
-        return c;
-    }
-
-    public static BreakMemory load(CompoundTag c, Level level) {
-        BlockPos pos = NbtUtils.readBlockPos(c ,"pos").orElseThrow();
-        int progress = c.getShort("progress");
-        var m = new BreakMemory(level.getBlockState(pos), pos, progress);
-        m.setTimestamp(level.getGameTime());
-        return m;
     }
 }

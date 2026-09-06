@@ -6,9 +6,7 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "goated:thatch"
-    }
+    "#": "goated:thatch"
   },
   "result": {
     "id": "goated:thatch_stairs",

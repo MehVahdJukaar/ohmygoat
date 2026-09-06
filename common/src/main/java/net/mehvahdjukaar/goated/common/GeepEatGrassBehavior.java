@@ -4,14 +4,10 @@ import com.google.common.collect.ImmutableMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.Behavior;
-import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
-import net.minecraft.world.entity.ai.behavior.LookAtTargetSink;
-import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -80,7 +76,7 @@ public class GeepEatGrassBehavior extends Behavior<Animal> {
         if (this.eatAnimationTick == 4) {
             BlockPos blockPos = owner.blockPosition();
             if (IS_TALL_GRASS.test(level.getBlockState(blockPos))) {
-                if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+                if (level.getGameRules().get(GameRules.MOB_GRIEFING)) {
                     level.destroyBlock(blockPos, false);
                 }
 
@@ -89,7 +85,7 @@ public class GeepEatGrassBehavior extends Behavior<Animal> {
                 BlockPos below = blockPos.below();
                 var belowState = level.getBlockState(below);
                 if (IS_GRASS_BLOCK.test(belowState)) {
-                    if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+                    if (level.getGameRules().get(GameRules.MOB_GRIEFING)) {
                         level.levelEvent(2001, below, Block.getId(belowState));
                         level.setBlock(below, Blocks.DIRT.defaultBlockState(), 2);
                     }

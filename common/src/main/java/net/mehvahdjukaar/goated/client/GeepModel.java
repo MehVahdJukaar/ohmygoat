@@ -1,28 +1,26 @@
 package net.mehvahdjukaar.goated.client;
 
-import net.mehvahdjukaar.goated.common.Geep;
 import net.minecraft.client.model.QuadrupedModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import org.jetbrains.annotations.NotNull;
 
-public class GeepModel<T extends Geep> extends QuadrupedModel<T> {
-    private float headXRot;
+public class GeepModel extends QuadrupedModel<GeepRenderState> {
+
+    public static final MeshTransformer BABY_TRANSFORMER = MeshTransformer.scaling(0.5f);
 
     public GeepModel(ModelPart modelPart) {
-        super(modelPart, false, 8.0F, 4.0F, 2.0F, 2.0F, 24);
+        super(modelPart);
     }
 
     public static LayerDefinition createBodyLayer() {
-        int lefH = 0;
-        CubeDeformation legDef = CubeDeformation.NONE;
-        CubeDeformation bodyDef = CubeDeformation.NONE;
-
-        return createLayer(lefH, 0, legDef, bodyDef);
+        return createLayer(0, 0, CubeDeformation.NONE, CubeDeformation.NONE);
     }
 
-    @NotNull
+    public static LayerDefinition createFurLayer() {
+        return createLayer(4, 1, new CubeDeformation(0.5f), new CubeDeformation(1.75f));
+    }
+
     private static LayerDefinition createLayer(int lefOffset, int widthIncrement, CubeDeformation legDef, CubeDeformation bodyDef) {
         MeshDefinition meshDefinition = new MeshDefinition();
 
@@ -55,25 +53,10 @@ public class GeepModel<T extends Geep> extends QuadrupedModel<T> {
         return LayerDefinition.create(meshDefinition, 64, 32);
     }
 
-    public static LayerDefinition createFurLayer() {
-        int lefH = 4;
-        CubeDeformation legDef = new CubeDeformation(0.5f);
-        CubeDeformation bodyDef = new CubeDeformation(1.75f);
-
-        return createLayer(lefH, 1, legDef, bodyDef);
-    }
-
     @Override
-    public void prepareMobModel(T entity, float limbSwing, float limbSwingAmount, float partialTick) {
-        super.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTick);
-        this.head.y = 5 + entity.getHeadEatPositionScale(partialTick) * 9.0F;
-        this.headXRot = entity.getHeadEatAngleScale(partialTick);
-    }
-
-    @Override
-    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-        this.head.xRot = this.headXRot;
+    public void setupAnim(GeepRenderState state) {
+        super.setupAnim(state);
+        this.head.y = 5 + state.headEatPositionScale * 9.0F;
+        this.head.xRot = state.headEatAngleScale;
     }
 }
-

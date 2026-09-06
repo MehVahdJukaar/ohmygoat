@@ -1,1 +1,1 @@
-fixed helmet stack size
+Updated to 26.1.2

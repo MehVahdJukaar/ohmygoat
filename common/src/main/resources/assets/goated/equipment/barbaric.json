@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "goated:barbaric_helmet"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "goated:barbaric_helmet"
+      }
+    ]
+  }
+}

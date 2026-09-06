@@ -5,9 +5,7 @@
     "00"
   ],
   "key": {
-    "0": {
-      "item": "minecraft:goat_horn"
-    }
+    "0": "minecraft:goat_horn"
   },
   "result": {
     "id": "goated:ram_block",

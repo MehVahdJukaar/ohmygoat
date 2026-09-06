@@ -7,13 +7,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.ai.goal.BreedGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.animal.goat.Goat;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.level.gamerules.GameRules;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -58,11 +59,11 @@ public class BreedWithGoatGoal extends BreedGoal {
 
     @Override
     protected void breed() {
-        spawnChildFromBreeding((ServerLevel) this.level, this.animal, this.partner);
+        spawnChildFromBreeding(this.level, this.animal, this.partner);
     }
 
     public static void spawnChildFromBreeding(ServerLevel level, Animal mother, Animal father) {
-        AgeableMob ageableMob = Goated.GEEP.get().create(level);
+        AgeableMob ageableMob = Goated.GEEP.get().create(level, EntitySpawnReason.BREEDING);
         if (ageableMob != null) {
             ServerPlayer serverPlayer = mother.getLoveCause();
             if (serverPlayer == null && father.getLoveCause() != null) {
@@ -80,10 +81,10 @@ public class BreedWithGoatGoal extends BreedGoal {
             mother.resetLove();
             father.resetLove();
             ageableMob.setBaby(true);
-            ageableMob.moveTo(mother.getX(), mother.getY(), mother.getZ(), 0.0F, 0.0F);
+            ageableMob.snapTo(mother.getX(), mother.getY(), mother.getZ(), 0.0F, 0.0F);
             level.addFreshEntityWithPassengers(ageableMob);
             level.broadcastEntityEvent(mother, (byte) 18);
-            if (level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+            if (level.getGameRules().get(GameRules.MOB_DROPS)) {
                 level.addFreshEntity(new ExperienceOrb(level, mother.getX(), mother.getY(), mother.getZ(), mother.getRandom().nextInt(7) + 1));
             }
         }

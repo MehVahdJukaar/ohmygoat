@@ -18,9 +18,7 @@
   "type": "minecraft:smelting",
   "cookingtime": 200,
   "experience": 0.35,
-  "ingredient": {
-    "item": "goated:chevon"
-  },
+  "ingredient": "goated:chevon",
   "result": {
     "id": "goated:cooked_chevon"
   }

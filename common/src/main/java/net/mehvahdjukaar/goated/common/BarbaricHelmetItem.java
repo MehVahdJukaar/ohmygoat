@@ -1,48 +1,42 @@
 package net.mehvahdjukaar.goated.common;
 
-import net.mehvahdjukaar.goated.Goated;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.function.Consumer;
 
-public class BarbaricHelmetItem extends ArmorItem {
+public class BarbaricHelmetItem extends Item {
 
     protected final MutableComponent TOOLTIP = Component.translatable("tooltip.goated.barbaric_helmet")
             .withStyle(ChatFormatting.GRAY);
 
     public BarbaricHelmetItem(Properties properties) {
-        super(Goated.BARBARIC_ARMOR_MATERIAL.getHolder(), Type.HELMET, properties);
+        super(properties);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
-        tooltipComponents.add(TOOLTIP);
-    }
-
-    //@Override
-    public void onArmorTick(ItemStack stack, Level level, Player player) {
-        applyEffects(player);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltipAdder, TooltipFlag tooltipFlag) {
+        super.appendHoverText(stack, context, display, tooltipAdder, tooltipFlag);
+        tooltipAdder.accept(TOOLTIP);
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-        super.inventoryTick(stack, level, entity, slotId, isSelected);
-        if (entity instanceof LivingEntity le && le.getItemBySlot(EquipmentSlot.HEAD)==stack) {
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, @Nullable EquipmentSlot slot) {
+        super.inventoryTick(stack, level, entity, slot);
+        if (slot == EquipmentSlot.HEAD && entity instanceof LivingEntity le) {
             applyEffects(le);
         }
     }
@@ -50,15 +44,15 @@ public class BarbaricHelmetItem extends ArmorItem {
     private static void applyEffects(LivingEntity le) {
         float i = le.getHealth();
         if (i <= SPEED_2_THRESHOLD) {
-            le.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 100, 1, false, false, true));
+            le.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1, false, false, true));
         } else if (i < SPEED_1_THRESHOLD) {
-            le.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 100, 0, false, false, true));
+            le.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 0, false, false, true));
         }
 
         if (i <= STRENGTH_2_THRESHOLD) {
-            le.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 100, 1, false, false, true));
+            le.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 100, 1, false, false, true));
         } else if (i < STRENGTH_1_THRESHOLD) {
-            le.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 100, 0, false, false, true));
+            le.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 100, 0, false, false, true));
         }
     }
 

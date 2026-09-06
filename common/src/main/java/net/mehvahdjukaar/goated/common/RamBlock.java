@@ -1,7 +1,6 @@
 package net.mehvahdjukaar.goated.common;
 
 import net.mehvahdjukaar.goated.Goated;
-import net.mehvahdjukaar.goated.GoatedPlatformStuff;
 import net.mehvahdjukaar.moonlight.api.block.IPistonMotionReact;
 import net.mehvahdjukaar.moonlight.api.block.WaterBlock;
 import net.minecraft.core.BlockPos;
@@ -24,7 +23,7 @@ import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +31,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class RamBlock extends WaterBlock implements IPistonMotionReact {
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE_X = Block.box(0.0D, 0.0D, 2.0D, 16.0D, 16.0D, 14.0D);
     private static final VoxelShape SHAPE_Z = Block.box(2.0D, 0.0D, 0.0D, 14.0D, 16.0D, 16.0D);
     private static final float MAX_HARDNESS = 50; //obsidian speed
@@ -44,17 +43,17 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
     }
 
     @Override
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return state.getValue(FACING).getAxis() == Direction.Axis.Z ? SHAPE_Z : SHAPE_X;
     }
 
     @Override
-    public BlockState rotate(BlockState state, Rotation rot) {
+    protected BlockState rotate(BlockState state, Rotation rot) {
         return state.setValue(FACING, rot.rotate(state.getValue(FACING)));
     }
 
     @Override
-    public BlockState mirror(BlockState state, Mirror mirrorIn) {
+    protected BlockState mirror(BlockState state, Mirror mirrorIn) {
         return state.rotate(mirrorIn.getRotation(state.getValue(FACING)));
     }
 
@@ -87,10 +86,10 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
             BlockState toBreak = level.getBlockState(toBreakPos);
             if (!toBreak.isAir() && !toBreak.is(Goated.BREAK_BLACKLIST)) {
                 float blockHardness = toBreak.getDestroySpeed(level, toBreakPos);
-                level.playSound(null, pos, SoundEvents.GOAT_RAM_IMPACT, SoundSource.BLOCKS, 0.8f, level.random.nextFloat() * 0.25F + 0.65F);
+                level.playSound(null, pos, SoundEvents.GOAT_RAM_IMPACT, SoundSource.BLOCKS, 0.8f, level.getRandom().nextFloat() * 0.25F + 0.65F);
 
                 if (blockHardness < MAX_HARDNESS && blockHardness != -1) {
-                    BreakMemory memory = GoatedPlatformStuff.getBreakMemory(sl, toBreakPos, toBreak);
+                    BreakMemory memory = RamBreakingData.get(sl).getOrCreateBreakMemory(toBreakPos, toBreak);
                     memory.setTimestamp(level.getGameTime());
                     float speed = 6;
                     int breakProgress = memory.getBreakProgress();
@@ -102,10 +101,10 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
                         level.destroyBlock(toBreakPos, drop, null);
                         memory.setTimestamp(0); //this effectively invalidates it
                         level.gameEvent(null, GameEvent.BLOCK_DESTROY, toBreakPos);
-                        level.destroyBlockProgress(memory.getBreakerId(), toBreakPos, -1);
+                        sl.destroyBlockProgress(memory.getBreakerId(), toBreakPos, -1);
                         return;
                     } else {
-                        level.destroyBlockProgress(memory.getBreakerId(), toBreakPos, breakProgress);
+                        sl.destroyBlockProgress(memory.getBreakerId(), toBreakPos, breakProgress);
                     }
                 }
                 level.playSound(null, pos, toBreak.getSoundType().getHitSound(), SoundSource.BLOCKS, 1.25f, 0.75f);
@@ -132,7 +131,7 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
                 float strength = 1;
                 strength *= 1.0 - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
                 if (strength > 0.0) {
-                    e.hasImpulse = true;
+                    e.needsSync = true;
                     Vec3 vec3 = e.getDeltaMovement();
                     Vec3 impulse = new Vec3(-dir.getStepX(), -dir.getStepY(), -dir.getStepZ()).scale(strength);
                     double dy;
@@ -143,7 +142,7 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
                     }
                     //TODO: fix piston bug
                     e.setDeltaMovement(vec3.x / 2.0 - impulse.x, dy, vec3.z / 2.0 - impulse.z);
-                    e.hurt(level.damageSources().generic(), 1);
+                    e.hurtOrSimulate(level.damageSources().generic(), 1);
                 }
                 //   p.knockback(1+0.5*i, -dir.getStepX(), );
             }

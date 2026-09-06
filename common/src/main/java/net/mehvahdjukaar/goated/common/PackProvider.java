@@ -3,43 +3,39 @@ package net.mehvahdjukaar.goated.common;
 import com.google.gson.JsonParser;
 import net.mehvahdjukaar.goated.Goated;
 import net.mehvahdjukaar.moonlight.api.platform.PlatHelper;
-import net.mehvahdjukaar.moonlight.api.platform.RegHelper;
 import net.mehvahdjukaar.moonlight.api.resources.RPUtils;
 import net.mehvahdjukaar.moonlight.api.resources.ResType;
-import net.mehvahdjukaar.moonlight.api.resources.pack.DynServerResourcesGenerator;
-import net.mehvahdjukaar.moonlight.api.resources.pack.DynamicDataPack;
-import net.mehvahdjukaar.moonlight.api.resources.pack.DynamicResourcePack;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.repository.Pack;
+import net.mehvahdjukaar.moonlight.api.resources.pack.DynamicServerResourceProvider;
+import net.mehvahdjukaar.moonlight.api.resources.pack.PackGenerationStrategy;
+import net.mehvahdjukaar.moonlight.api.resources.pack.ResourceGenTask;
+import net.mehvahdjukaar.moonlight.api.resources.pack.ResourceSink;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import org.apache.logging.log4j.Logger;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 
-public class PackProvider extends DynServerResourcesGenerator {
-
-    public static final PackProvider INSTANCE = new PackProvider();
+public class PackProvider extends DynamicServerResourceProvider {
 
     public PackProvider() {
-        super(new DynamicDataPack(Goated.res("generated_pack"), Pack.Position.BOTTOM, true, true));
-        this.dynamicPack.setGenerateDebugResources(false);
+        super(Goated.res("generated_pack"), PackGenerationStrategy.REGEN_ON_EVERY_RELOAD);
     }
 
     @Override
-    public Collection<String> additionalNamespaces() {
+    protected Collection<String> gatherSupportedNamespaces() {
         return List.of("minecraft");
     }
 
     @Override
-    public Logger getLogger() {
-        return Goated.LOGGER;
+    protected void regenerateDynamicAssets(Consumer<ResourceGenTask> executor) {
+        executor.accept(PackProvider::addChevonToGoat);
     }
 
-    @Override
-    public void regenerateDynamicAssets(ResourceManager manager) {
+    private static void addChevonToGoat(ResourceManager manager, ResourceSink sink) {
+        if (Goated.HAS_OTHER_CHEVON) return;
 
-        ResourceLocation res = ResourceLocation.withDefaultNamespace("entities/goat");
+        Identifier res = Identifier.withDefaultNamespace("entities/goat");
 
         var json = JsonParser.parseString("""
                 {
@@ -117,15 +113,14 @@ public class PackProvider extends DynServerResourcesGenerator {
                 """);
 
         var o = manager.getResource(ResType.LOOT_TABLES.getPath(res));
-        try (var r = o.get().open()) {
+        try (var r = o.orElseThrow().open()) {
             var j = RPUtils.deserializeJson(r);
             if (j.size() != 2) return;
         } catch (Exception ignored) {
             if (PlatHelper.isDev()) throw new AssertionError();
+            return;
         }
-        if (!Goated.HAS_OTHER_CHEVON) {
-            dynamicPack.addJson(res, json, ResType.LOOT_TABLES);
-        }
+        sink.addJson(res, json, ResType.LOOT_TABLES);
     }
 
 }
