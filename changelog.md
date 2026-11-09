@@ -1,1 +1,1 @@
-Updated to 26.1.2
+- fixed a leak on rejoin
