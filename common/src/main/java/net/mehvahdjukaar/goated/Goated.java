@@ -112,8 +112,8 @@ public class Goated {
             BlockBehaviour.Properties.ofFullCopy(Blocks.DRIPSTONE_BLOCK).strength(4.0f));
 
     public static final Supplier<Item> BARBARIC_HELMET = RegHelper.registerItem(
-            res("barbaric_helmet"), BarbaricHelmetItem::new,
-            new Item.Properties().humanoidArmor(BARBARIC_ARMOR_MATERIAL, ArmorType.HELMET));
+            res("barbaric_helmet"),
+            p -> new BarbaricHelmetItem(p.humanoidArmor(BARBARIC_ARMOR_MATERIAL, ArmorType.HELMET)));
 
     public static final Supplier<Item> RAW_CHEVON = RegHelper.registerItem(
             res("chevon"), Item::new,
