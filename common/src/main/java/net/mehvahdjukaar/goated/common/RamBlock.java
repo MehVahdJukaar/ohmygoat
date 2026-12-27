@@ -31,11 +31,19 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 public class RamBlock extends WaterBlock implements IPistonMotionReact {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE_X = Block.box(0.0D, 0.0D, 2.0D, 16.0D, 16.0D, 14.0D);
     private static final VoxelShape SHAPE_Z = Block.box(2.0D, 0.0D, 0.0D, 14.0D, 16.0D, 16.0D);
     private static final float MAX_HARDNESS = 50; //obsidian speed
+
+    //ugly. so rams dont break their own contraption. server thread only
+    private static final Map<Level, Set<BlockPos>> LANDINGS_THAT_DONT_BREAK = new WeakHashMap<>();
 
 
     public RamBlock(Properties properties) {
@@ -77,6 +85,9 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
 
     @Override
     public void onMoved(Level level, BlockPos pos, BlockState movedState, Direction direction, boolean extending) {
+        if (level.isClientSide()) return;
+        Set<BlockPos> dontBreak = LANDINGS_THAT_DONT_BREAK.get(level);
+        if (dontBreak != null && dontBreak.remove(pos)) return;
         if (extending) tryBreakAfterMove(movedState, level, pos, direction);
     }
 
@@ -132,10 +143,20 @@ public class RamBlock extends WaterBlock implements IPistonMotionReact {
     public void moveTick(Level level, BlockPos pos, BlockState movedState, AABB aabb, PistonMovingBlockEntity tile) {
         if (tile.isExtending()) {
             Direction dir = tile.getDirection();
+            if (!level.isClientSide()) {
+                boolean frontMovesToo = level.getBlockEntity(pos.relative(dir)) instanceof PistonMovingBlockEntity front
+                        && front.getMovementDirection() == dir && !front.isSourcePiston();
+                Set<BlockPos> dontBreak = LANDINGS_THAT_DONT_BREAK.computeIfAbsent(level, l -> new HashSet<>());
+                if (frontMovesToo) {
+                    dontBreak.add(pos.immutable());
+                } else {
+                    dontBreak.remove(pos);
+                }
+            }
             float i = 1 - tile.getProgress(0);
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, aabb.move(dir.getStepX() * i, dir.getStepY() * i, dir.getStepZ() * i))) {
                 float strength = 1;
-                strength *= 1.0 - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+                strength = (float) (strength * (1.0 - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)));
                 if (strength > 0.0) {
                     e.needsSync = true;
                     Vec3 vec3 = e.getDeltaMovement();
