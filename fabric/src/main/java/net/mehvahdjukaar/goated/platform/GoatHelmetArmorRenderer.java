@@ -10,7 +10,6 @@ import net.mehvahdjukaar.goated.client.BarbaricHelmetModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -35,9 +34,7 @@ public class GoatHelmetArmorRenderer implements ArmorRenderer {
     public void render(PoseStack poseStack, MultiBufferSource vertexConsumers, ItemStack stack, LivingEntity entity,
                        EquipmentSlot slot, int light, HumanoidModel<LivingEntity> original) {
         ((HumanoidModel)original).copyPropertiesTo(model.get());
-        model.get().renderToBuffer(poseStack, vertexConsumers.getBuffer(RenderType.entityCutout(
-                LOCATION
-        )), light, OverlayTexture.NO_OVERLAY, -1);
+        ArmorRenderer.renderPart(poseStack, vertexConsumers, light, stack, model.get(), LOCATION);
 
         ArmorTrim trim = stack.get(DataComponents.TRIM);
         if (trim != null) {
