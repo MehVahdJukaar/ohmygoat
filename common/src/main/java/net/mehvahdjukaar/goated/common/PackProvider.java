@@ -119,7 +119,7 @@ public class PackProvider extends DynServerResourcesGenerator {
         var o = manager.getResource(ResType.LOOT_TABLES.getPath(res));
         try (var r = o.get().open()) {
             var j = RPUtils.deserializeJson(r);
-            if (j.size() != 2) return;
+            if (j.has("pools")) return;
         } catch (Exception ignored) {
             if (PlatHelper.isDev()) throw new AssertionError();
         }
