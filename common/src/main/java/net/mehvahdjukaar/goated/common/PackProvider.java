@@ -28,6 +28,11 @@ public class PackProvider extends DynamicServerResourceProvider {
     }
 
     @Override
+    public boolean canUseExternalResourcePacks() {
+        return true;
+    }
+
+    @Override
     protected void regenerateDynamicAssets(Consumer<ResourceGenTask> executor) {
         executor.accept(PackProvider::addChevonToGoat);
     }
@@ -115,7 +120,7 @@ public class PackProvider extends DynamicServerResourceProvider {
         var o = manager.getResource(ResType.LOOT_TABLES.getPath(res));
         try (var r = o.orElseThrow().open()) {
             var j = RPUtils.deserializeJson(r);
-            if (j.size() != 2) return;
+            if (j.has("pools")) return;
         } catch (Exception ignored) {
             if (PlatHelper.isDev()) throw new AssertionError();
             return;

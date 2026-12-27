@@ -40,15 +40,15 @@ public class BarbaricHelmetModel extends HumanoidModel<HumanoidRenderState> {
                 PartPose.ZERO
         );
         head.addOrReplaceChild("horn_r", CubeListBuilder.create()
-                        .texOffs(0, 24).addBox(-8.0F, -8.0F + o, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE)
-                        .texOffs(0, 28).addBox(-8.0F, -6.0F + o, -1.0F, 4.0F, 2.0F, 2.0F, CubeDeformation.NONE),
+                        .texOffs(32, 0).addBox(-8.0F, -8.0F + o, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE)
+                        .texOffs(32, 4).addBox(-8.0F, -6.0F + o, -1.0F, 4.0F, 2.0F, 2.0F, CubeDeformation.NONE),
                 PartPose.ZERO);
 
         head.addOrReplaceChild("horn_l", CubeListBuilder.create()
-                        .texOffs(0, 28).addBox(-8.0F, -6.0F + o, -1.0F, 4.0F, 2.0F, 2.0F, CubeDeformation.NONE)
-                        .texOffs(0, 24).addBox(-8.0F, -8.0F + o, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE),
+                        .texOffs(32, 4).addBox(-8.0F, -6.0F + o, -1.0F, 4.0F, 2.0F, 2.0F, CubeDeformation.NONE)
+                        .texOffs(32, 0).addBox(-8.0F, -8.0F + o, -1.0F, 2.0F, 2.0F, 2.0F, CubeDeformation.NONE),
                 PartPose.rotation(0.0F, 3.1416F, 0.0F));
 
-        return LayerDefinition.create(meshDefinition, 32, 32);
+        return LayerDefinition.create(meshDefinition, 64, 32);
     }
 }
